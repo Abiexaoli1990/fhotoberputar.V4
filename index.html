@@ -23,7 +23,6 @@
             background: linear-gradient(150deg, rgb(214, 240, 68), rgb(47, 147, 218));
             flex-direction: column; 
             padding-top: 20px;
-            /* Padding desktop tetap rapat ke bawah */
             padding-bottom: 50px; 
             overflow: hidden; 
             user-select: none; 
@@ -33,7 +32,6 @@
         
         .box {
             position: relative;
-            /* Desktop size (160x240) */
             width: 160px; 
             height: 240px; 
             transform-style: preserve-3d;
@@ -67,7 +65,6 @@
             height: 100%;
             transform-origin: center;
             transform-style: preserve-3d;
-            /* Desktop translateZ (360px) */
             transform: rotateY(calc(var(--i) * 36deg)) translateZ(360px); 
             -webkit-box-reflect: below 2px linear-gradient(transparent, transparent, rgba(4, 4, 4, 0.267));
             z-index: 5; 
@@ -95,21 +92,21 @@
             animation: none;
         }
         
+        /* NOTE: Styling hover/focus di CSS dihapus/disederhanakan karena dikontrol sepenuhnya oleh JS */
         .box span:hover,
         .box span:focus-within {
              animation-play-state: paused;
-             transform: rotateY(calc(var(--i) * 36deg)) translateZ(360px) scale(1.1); 
-             box-shadow: 0 0 30px 10px rgba(255, 255, 255, 0.8), 
-                         0 0 50px 20px rgba(0, 255, 255, 0.7);
-             border: 4px solid #ff69b4; 
+             /* Hanya menyisakan efek transform default untuk menjaga konsistensi */
+             transform: rotateY(calc(var(--i) * 36deg)) translateZ(360px); 
+             box-shadow: none; 
+             border: 4px solid transparent;
              border-image: none;
              z-index: 999; 
         }
         
-        /* Styling Tombol Bawah */
+        /* Styling Tombol Bawah (Tidak Berubah) */
         .button-container {
             position: fixed;
-            /* Desktop bottom: 0 */
             bottom: 0; 
             left: 0;
             width: 100%;
@@ -182,7 +179,6 @@
         @media screen and (max-width: 600px) {
             
             body {
-                /* 💥 UPDATED: Padding bottom disesuaikan untuk memberi ruang pada tombol yang lebih tinggi */
                 padding-bottom: 90px; 
             }
 
@@ -202,12 +198,11 @@
             
             .box span:hover,
             .box span:focus-within {
-                transform: rotateY(calc(var(--i) * 36deg)) translateZ(180px) scale(1.1); 
-                border: 2px solid #00bfff;
+                transform: rotateY(calc(var(--i) * 36deg)) translateZ(180px); 
+                border: 2px solid transparent; 
             }
 
             .button-container {
-                /* 💥 UPDATED: Mobile di naikkan 40px dari bawah */
                 bottom: 40px; 
             }
 
@@ -246,7 +241,7 @@
     </div>
 
     <script>
-        // --- LOGIKA ROTASI & INTERAKSI (JAVASCRIPT) - TIDAK BERUBAH ---
+        // --- LOGIKA ROTASI & INTERAKSI (JAVASCRIPT) - DISESUAIKAN UNTUK NORMALISASI & ZOOM EKSPLISIT ---
         const gallery = document.getElementById('gallery-box');
         let startX;
         let currentRotation = 0;
@@ -294,14 +289,31 @@
             gallery.style.transform = `perspective(1000px) rotateY(${currentRotation}deg)`;
         }
 
+        /**
+         * Menerapkan efek zoom, shadow, dan border neon pada gambar yang disentuh.
+         * @param {HTMLElement} imgElement Gambar yang disentuh.
+         */
         function applyZoom(imgElement) {
+            // Normalisasi (reset) gambar sebelumnya jika ada yang aktif
             if (activeImage && activeImage !== imgElement) {
                 resetZoom(activeImage); 
+            } else if (activeImage === imgElement) {
+                // Jika gambar yang sama disentuh lagi, normalisasi dan keluar
+                resetZoom(imgElement);
+                return;
             }
+            
+            // Set gambar baru sebagai aktif
             activeImage = imgElement;
             const spanElement = imgElement.closest('span');
+            const translateZValue = window.innerWidth <= 600 ? '180px' : '360px';
+            const style = window.getComputedStyle(spanElement);
+            const iValue = style.getPropertyValue('--i');
 
-            spanElement.style.transform = spanElement.style.transform + ' scale(1.1)'; 
+            // 💥 PERBAIKAN UTAMA: Terapkan Transformasi dengan urutan yang benar (Scale terakhir)
+            spanElement.style.transform = `rotateY(calc(${iValue} * 36deg)) translateZ(${translateZValue}) scale(1.1)`;
+            
+            // Efek visual lainnya
             spanElement.style.boxShadow = `
                 0 0 30px 10px rgba(255, 255, 255, 0.8), 
                 0 0 50px 20px rgba(0, 255, 255, 0.7)`;
@@ -311,74 +323,88 @@
             spanElement.style.borderImage = 'none';
         }
 
+        /**
+         * Menghilangkan efek zoom, shadow, dan border (normalisasi).
+         * @param {HTMLElement} imgElement Gambar yang dinormalisasi.
+         */
         function resetZoom(imgElement) {
+            if (!imgElement) return;
+
             const spanElement = imgElement.closest('span');
             
             const translateZValue = window.innerWidth <= 600 ? '180px' : '360px';
             const style = window.getComputedStyle(spanElement);
             const iValue = style.getPropertyValue('--i');
 
+            // 💥 PERBAIKAN UTAMA: Kembalikan ke transformasi normal tanpa Scale
             spanElement.style.transform = `rotateY(calc(${iValue} * 36deg)) translateZ(${translateZValue})`;
             
+            // Hapus efek visual (Normalisasi)
             spanElement.style.boxShadow = '';
             spanElement.style.zIndex = ''; 
             spanElement.style.animationPlayState = 'running'; 
+            
+            // Kembalikan border pulsing asli
             spanElement.style.border = '4px solid transparent';
             spanElement.style.borderImage = 'linear-gradient(to right, #ff69b4, #ffffff, #00ffff) 1';
+            
             activeImage = null;
         }
 
+        // Event listener pada semua gambar
         document.querySelectorAll('.box span img').forEach(img => {
             let touchStartTime = 0; 
             const TAP_THRESHOLD = 200; 
 
+            // --- TOUCH EVENTS (MOBILE) ---
             img.addEventListener('touchstart', (e) => {
                 e.stopPropagation(); 
                 touchStartTime = new Date().getTime();
                 isDragging = false; 
 
                 pauseRotation(); 
-                applyZoom(e.target);
-
                 startX = e.touches[0].clientX; 
                 velocity = 0; 
             }, { passive: false });
 
             img.addEventListener('touchmove', (e) => {
-                if (activeImage === e.target) {
-                    const currentTime = new Date().getTime();
-                    const currentX = e.touches[0].clientX;
-                    const deltaX = Math.abs(currentX - startX);
-
-                    if (deltaX > 10) { 
-                        isDragging = true;
-                        resetZoom(e.target); 
-                        
-                        const rotationDelta = (currentX - startX) * sensitivity;
-                        currentRotation += rotationDelta;
-                        velocity = rotationDelta * 0.5;
-                        updateRotation();
-                        startX = currentX;
+                if (Math.abs(e.touches[0].clientX - startX) > 10) { 
+                    isDragging = true;
+                    if (activeImage) {
+                        resetZoom(activeImage); 
                     }
+                    const rotationDelta = (e.touches[0].clientX - startX) * sensitivity;
+                    currentRotation += rotationDelta;
+                    velocity = rotationDelta * 0.5;
+                    updateRotation();
+                    startX = e.touches[0].clientX;
                 }
                 e.preventDefault(); 
             }, { passive: false });
 
             img.addEventListener('touchend', (e) => {
                 const currentTime = new Date().getTime();
-                if (isDragging || (currentTime - touchStartTime > TAP_THRESHOLD)) {
-                    if (activeImage === e.target) {
-                        resetZoom(e.target);
-                    }
+                if (!isDragging && (currentTime - touchStartTime < TAP_THRESHOLD)) {
+                    // Ini adalah TAP/Klik Cepat
+                    applyZoom(e.target); 
                 }
                 startX = undefined;
                 startInertia(); 
             }, false);
 
+            // --- MOUSE EVENTS (DESKTOP) ---
             img.addEventListener('mousedown', (e) => {
                 e.stopPropagation(); 
                 isDragging = false; 
                 pauseRotation(); 
+                
+                // Cek apakah gambar yang sama diklik lagi (untuk normalisasi)
+                if (activeImage === e.target) {
+                    resetZoom(e.target);
+                    e.preventDefault(); 
+                    return;
+                }
+                
                 applyZoom(e.target);
                 startX = e.clientX; 
                 velocity = 0;
@@ -387,9 +413,7 @@
 
             img.addEventListener('mouseup', (e) => {
                 if (isDragging) {
-                    if (activeImage === e.target) {
-                        resetZoom(e.target);
-                    }
+                    resetZoom(e.target);
                 }
                 startX = undefined;
                 startInertia();
@@ -397,16 +421,31 @@
         });
 
 
-        gallery.addEventListener('touchstart', (e) => {
-            if (activeImage) {
-                resetZoom(activeImage);
+        // Event listener pada BOX (area kosong) untuk reset zoom global
+        function handleGlobalInteraction(e) {
+             if (activeImage) {
+                 if (e.target === gallery || e.target.tagName !== 'IMG' && e.target.closest('.box') === gallery) {
+                    resetZoom(activeImage);
+                 }
+             }
+             pauseRotation(); 
+             // Ambil koordinat dari mouse atau sentuhan
+             const clientX = e.clientX !== undefined ? e.clientX : (e.touches ? e.touches[0].clientX : undefined);
+             if (clientX !== undefined) {
+                 startX = clientX;
+             }
+             velocity = 0; 
+             isDragging = false; 
+             e.preventDefault(); 
+        }
+
+        gallery.addEventListener('touchstart', handleGlobalInteraction, { passive: false });
+        gallery.addEventListener('mousedown', (e) => {
+            if (e.target.tagName !== 'IMG') {
+                handleGlobalInteraction(e);
             }
-            pauseRotation(); 
-            startX = e.touches[0].clientX;
-            velocity = 0; 
-            isDragging = false; 
-            e.preventDefault(); 
-        }, { passive: false });
+        });
+
 
         gallery.addEventListener('touchmove', (e) => {
             if (startX === undefined) return;
@@ -429,19 +468,6 @@
             startInertia();
             isDragging = false;
         }, false);
-
-        gallery.addEventListener('mousedown', (e) => {
-            if (e.target.tagName !== 'IMG') {
-                if (activeImage) {
-                    resetZoom(activeImage);
-                }
-                pauseRotation(); 
-                startX = e.clientX;
-                velocity = 0;
-                isDragging = false; 
-                e.preventDefault(); 
-            }
-        });
 
         document.addEventListener('mousemove', (e) => {
             if (startX === undefined) return; 
